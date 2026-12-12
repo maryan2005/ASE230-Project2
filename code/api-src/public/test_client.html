@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Tracker API Test Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 30px auto;
+            padding: 20px;
+            background: #f4f4f4;
+            color: #222;
+        }
+        h1, h2 { color: #222; }
+        section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        input, textarea, select, button {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            margin: 10px 0;
+            padding: 11px;
+            font-size: 15px;
+        }
+        button {
+            background: #222;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        button:hover { background: #444; }
+        pre {
+            background: #eee;
+            padding: 15px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        .status { font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<h1>Task Tracker API Test Client</h1>
+<p>Use this page to test the Laravel REST API and Sanctum authentication.</p>
+
+<section>
+    <h2>1. Authentication</h2>
+    <input id="email" type="email" value="demo@example.com" placeholder="Email">
+    <input id="password" type="password" value="password123" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <button onclick="logout()">Logout</button>
+    <p class="status" id="authStatus">Not logged in</p>
+</section>
+
+<section>
+    <h2>2. Projects</h2>
+    <button onclick="getProjects()">Get All Projects</button>
+    <input id="projectId" type="number" placeholder="Project ID">
+    <button onclick="getProject()">Get Project by ID</button>
+    <input id="projectName" placeholder="Project name">
+    <textarea id="projectDescription" placeholder="Project description"></textarea>
+    <select id="projectStatus">
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="on_hold">On Hold</option>
+    </select>
+    <button onclick="createProject()">Create Project</button>
+    <button onclick="updateProject()">Update Project</button>
+    <button onclick="deleteProject()">Delete Project</button>
+</section>
+
+<section>
+    <h2>3. Tasks</h2>
+    <button onclick="getTasks()">Get All Tasks</button>
+    <input id="taskId" type="number" placeholder="Task ID">
+    <button onclick="getTask()">Get Task by ID</button>
+    <input id="taskProjectId" type="number" placeholder="Project ID">
+    <input id="taskTitle" placeholder="Task title">
+    <textarea id="taskDescription" placeholder="Task description"></textarea>
+    <select id="taskStatus">
+        <option value="pending">Pending</option>
+        <option value="in_progress">In Progress</option>
+        <option value="completed">Completed</option>
+    </select>
+    <input id="taskDueDate" type="date">
+    <button onclick="createTask()">Create Task</button>
+    <button onclick="updateTask()">Update Task</button>
+    <button onclick="deleteTask()">Delete Task</button>
+</section>
+
+<section>
+    <h2>4. API Response</h2>
+    <p id="httpStatus">No request made yet.</p>
+    <pre id="output">API responses will appear here.</pre>
+</section>
+
+<script>
+const API = "/api";
+let token = "";
+
+async function apiRequest(method, endpoint, data = null, authenticated = false) {
+    const headers = { "Accept": "application/json" };
+
+    if (data !== null) {
+        headers["Content-Type"] = "application/json";
+    }
+
+    if (authenticated && token) {
+        headers["Authorization"] = "Bearer " + token;
+    }
+
+    try {
+        const response = await fetch(API + endpoint, {
+            method: method,
+            headers: headers,
+            body: data === null ? null : JSON.stringify(data)
+        });
+
+        const text = await response.text();
+        let result;
+
+        try {
+            result = text ? JSON.parse(text) : {};
+        } catch {
+            result = { response: text };
+        }
+
+        document.getElementById("httpStatus").textContent =
+            "HTTP Status: " + response.status;
+
+        document.getElementById("output").textContent =
+            JSON.stringify(result, null, 2);
+
+        return { response, result };
+    } catch (error) {
+        document.getElementById("httpStatus").textContent =
+            "Network Error";
+        document.getElementById("output").textContent = error.message;
+        return null;
+    }
+}
+
+async function login() {
+    const result = await apiRequest("POST", "/login", {
+        email: document.getElementById("email").value,
+        password: document.getElementById("password").value
+    });
+
+    if (result && result.response.ok && result.result.token) {
+        token = result.result.token;
+        document.getElementById("authStatus").textContent =
+            "Logged in successfully.";
+    }
+}
+
+async function logout() {
+    if (!token) {
+        alert("Please log in first.");
+        return;
+    }
+
+    const result = await apiRequest("POST", "/logout", null, true);
+
+    if (result && result.response.ok) {
+        token = "";
+        document.getElementById("authStatus").textContent =
+            "Logged out successfully.";
+    }
+}
+
+function projectData() {
+    return {
+        name: document.getElementById("projectName").value,
+        description: document.getElementById("projectDescription").value,
+        status: document.getElementById("projectStatus").value
+    };
+}
+
+async function getProjects() {
+    await apiRequest("GET", "/projects");
+}
+
+async function getProject() {
+    const id = document.getElementById("projectId").value;
+    if (!id) return alert("Enter a project ID.");
+    await apiRequest("GET", "/projects/" + id);
+}
+
+async function createProject() {
+    await apiRequest("POST", "/projects", projectData(), true);
+}
+
+async function updateProject() {
+    const id = document.getElementById("projectId").value;
+    if (!id) return alert("Enter a project ID.");
+    await apiRequest("PUT", "/projects/" + id, projectData(), true);
+}
+
+async function deleteProject() {
+    const id = document.getElementById("projectId").value;
+    if (!id) return alert("Enter a project ID.");
+    await apiRequest("DELETE", "/projects/" + id);
+}
+
+function taskData() {
+    const data = {
+        project_id: Number(document.getElementById("taskProjectId").value),
+        title: document.getElementById("taskTitle").value,
+        description: document.getElementById("taskDescription").value,
+        status: document.getElementById("taskStatus").value
+    };
+
+    const dueDate = document.getElementById("taskDueDate").value;
+    if (dueDate) data.due_date = dueDate;
+
+    return data;
+}
+
+async function getTasks() {
+    await apiRequest("GET", "/tasks");
+}
+
+async function getTask() {
+    const id = document.getElementById("taskId").value;
+    if (!id) return alert("Enter a task ID.");
+    await apiRequest("GET", "/tasks/" + id);
+}
+
+async function createTask() {
+    await apiRequest("POST", "/tasks", taskData(), true);
+}
+
+async function updateTask() {
+    const id = document.getElementById("taskId").value;
+    if (!id) return alert("Enter a task ID.");
+    await apiRequest("PUT", "/tasks/" + id, taskData(), true);
+}
+
+async function deleteTask() {
+    const id = document.getElementById("taskId").value;
+    if (!id) return alert("Enter a task ID.");
+    await apiRequest("DELETE", "/tasks/" + id);
+}
+</script>
+
+</body>
+</html>
